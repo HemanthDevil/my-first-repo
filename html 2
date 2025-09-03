@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>ML Digit Classifier</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.13.0/dist/tf.min.js"></script>
+  <style>
+    body { font-family: sans-serif; text-align: center; margin-top: 50px; }
+    canvas { border: 1px solid #000; background-color: #fff; cursor: crosshair; }
+    #output { font-size: 24px; margin-top: 20px; }
+  </style>
+</head>
+<body>
+  <h1>Draw a Digit (0–9)</h1>
+  <canvas id="canvas" width="280" height="280"></canvas><br>
+  <button onclick="predict()">Predict</button>
+  <button onclick="clearCanvas()">Clear</button>
+  <div id="output"></div>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    let isDrawing = false;
+
+    // Drawing on canvas
+    canvas.addEventListener('mousedown', () => isDrawing = true);
+    canvas.addEventListener('mouseup', () => isDrawing = false);
+    canvas.addEventListener('mouseout', () => isDrawing = false);
+    canvas.addEventListener('mousemove', draw);
+
+    function draw(event) {
+      if (!isDrawing) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = event.clientX - rect.left;
+      const y = event.clientY - rect.top;
+      ctx.fillStyle = 'black';
+      ctx.beginPath();
+      ctx.arc(x, y, 8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function clearCanvas() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      document.getElementById('output').textContent = '';
+    }
+
+    // Load pre-trained MNIST model
+    let model;
+    tf.loadLayersModel('https://storage.googleapis.com/tfjs-models/tfjs/mnist/model.json')
+      .then(m => {
+        model = m;
+        console.log('Model loaded.');
+      });
+
+    async function predict() {
+      if (!model) {
+        alert("Model is still loading. Please wait.");
+        return;
+      }
+
+      // Resize and preprocess canvas image to 28x28 grayscale
+      const imgData = ctx.getImageData(0, 0, 280, 280);
+      const tfImg = tf.browser.fromPixels(imgData, 1).resizeNearestNeighbor([28, 28]).mean(2).toFloat().expandDims(0).expandDims(-1).div(255.0);
+      
+      const prediction = model.predict(tfImg);
+      const predictedDigit = prediction.argMax(1).dataSync()[0];
+      
+      document.getElementById('output').textContent = `Prediction: ${predictedDigit}`;
+    }
+  </script>
+</body>
+</html>
